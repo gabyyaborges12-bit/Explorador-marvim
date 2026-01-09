@@ -1,0 +1,722 @@
+<meta name='viewport' content='width=device-width, initial-scale=1'/><!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Aventura de Marvim</title>
+<style>
+body {
+    margin: 0;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background: linear-gradient(to bottom, #0a0a0f, #1a1a2e);
+    text-align: center;
+    color: #f0e6d2;
+    overflow-x: hidden;
+}
+
+#game-container {
+    position: relative;
+    display: inline-block;
+    margin-top: 10px;
+}
+
+canvas {
+    background: #0c0c15;
+    display: block;
+    margin: auto;
+    border: 3px solid #2a2139;
+    box-shadow: 0 0 20px rgba(100, 65, 164, 0.3);
+    border-radius: 4px;
+}
+
+h2 {
+    color: #f0e6d2;
+    text-shadow: 0 0 10px rgba(100, 65, 164, 0.7);
+    margin-bottom: 5px;
+    font-size: 24px;
+}
+
+.subtitle {
+    color: #a89c94;
+    margin-top: 0;
+    font-size: 14px;
+}
+
+.controls {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-top: 15px;
+    max-width: 400px;
+    margin-left: auto;
+    margin-right: auto;
+}
+
+.control-row {
+    display: flex;
+    justify-content: center;
+    width: 100%;
+}
+
+button {
+    width: 80px;
+    height: 80px;
+    margin: 6px;
+    font-size: 28px;
+    border-radius: 12px;
+    border: 2px solid #3a2c4f;
+    background: linear-gradient(to bottom, #2a2139, #1a1525);
+    color: #f0e6d2;
+    cursor: pointer;
+    transition: all 0.1s;
+    box-shadow: 0 4px 0 #1a1525, 0 0 10px rgba(100, 65, 164, 0.2);
+}
+
+button:active {
+    transform: translateY(4px);
+    box-shadow: 0 0 5px rgba(100, 65, 164, 0.5);
+}
+
+#shoot-btn {
+    background: linear-gradient(to bottom, #4a1e6e, #321952);
+    border-color: #6a2e9e;
+}
+
+#shoot-btn:active {
+    background: linear-gradient(to bottom, #5a2a87, #421c6a);
+}
+
+#info {
+    margin-top: 10px;
+    font-size: 18px;
+    color: #c5b3e6;
+    min-height: 30px;
+    text-shadow: 0 0 5px rgba(100, 65, 164, 0.5);
+}
+
+.map-indicator {
+    display: flex;
+    justify-content: center;
+    margin-top: 10px;
+    gap: 8px;
+}
+
+.map-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #3a2c4f;
+    transition: all 0.3s;
+}
+
+.map-dot.active {
+    background: #8a6de6;
+    box-shadow: 0 0 8px #8a6de6;
+}
+
+.stats {
+    display: flex;
+    justify-content: center;
+    gap: 20px;
+    margin-top: 15px;
+    font-size: 16px;
+}
+
+.stat {
+    background: rgba(42, 33, 57, 0.7);
+    padding: 6px 12px;
+    border-radius: 6px;
+    border: 1px solid #3a2c4f;
+}
+
+#particles {
+    position: absolute;
+    top: 0;
+    left: 0;
+    pointer-events: none;
+    z-index: 1;
+}
+
+#hud {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    z-index: 2;
+    color: #f0e6d2;
+    text-align: left;
+    font-size: 14px;
+    background: rgba(10, 10, 15, 0.7);
+    padding: 8px;
+    border-radius: 6px;
+    border: 1px solid #3a2c4f;
+}
+</style>
+</head>
+<body>
+
+<h2>🌌 Aventura do Explorador Marvim</h2>
+<p class="subtitle">Estilo Hollow Knight</p>
+
+<div id="game-container">
+    <canvas id="game" width="400" height="500"></canvas>
+    <canvas id="particles" width="400" height="500"></canvas>
+    <div id="hud">Mobs Restantes: <span id="mob-count">3</span></div>
+</div>
+
+<div id="info">Mapa: Selva Profunda</div>
+
+<div class="map-indicator">
+    <div class="map-dot active"></div>
+    <div class="map-dot"></div>
+    <div class="map-dot"></div>
+</div>
+
+<div class="stats">
+    <div class="stat">Mapa: <span id="current-map">1/3</span></div>
+    <div class="stat">Mobs: <span id="mob-trapped">0</span>/<span id="mob-total">3</span></div>
+</div>
+
+<div class="controls">
+    <div class="control-row">
+        <button onclick="move(0,-1)">⬆️</button>
+    </div>
+    <div class="control-row">
+        <button onclick="move(-1,0)">⬅️</button>
+        <button id="shoot-btn" onclick="shoot()">🕸️</button>
+        <button onclick="move(1,0)">➡️</button>
+    </div>
+    <div class="control-row">
+        <button onclick="move(0,1)">⬇️</button>
+    </div>
+</div>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+const particlesCanvas = document.getElementById("particles");
+const pctx = particlesCanvas.getContext("2d");
+const info = document.getElementById("info");
+const mobCountElement = document.getElementById("mob-count");
+const currentMapElement = document.getElementById("current-map");
+const mobTrappedElement = document.getElementById("mob-trapped");
+const mobTotalElement = document.getElementById("mob-total");
+const mapDots = document.querySelectorAll(".map-dot");
+
+let map = 0;
+const maps = [
+    { 
+        name: "Selva Profunda", 
+        bg: "#0d1f0d",
+        mobColor: "#4a3c27",
+        mobCount: 3,
+        particleColor: "#2a7a2a",
+        ambientColor: "#1a4d1a"
+    },
+    { 
+        name: "Deserto Ancestral", 
+        bg: "#2c2419",
+        mobColor: "#3a3a3a",
+        mobCount: 4,
+        particleColor: "#d2b48c",
+        ambientColor: "#5c4b3a"
+    },
+    { 
+        name: "Pico Gélido", 
+        bg: "#0f2a3a",
+        mobColor: "#a0c0d0",
+        mobCount: 5,
+        particleColor: "#9ad9ff",
+        ambientColor: "#2a5a7a"
+    }
+];
+
+let player = { 
+    x: 50, 
+    y: 250, 
+    size: 24,
+    direction: 1, // 1 = direita, -1 = esquerda
+    animation: 0,
+    isMoving: false
+};
+
+let mobs = [];
+let particles = [];
+let princessRescued = false;
+
+// Efeitos de partículas
+function createParticles(x, y, color, count) {
+    for (let i = 0; i < count; i++) {
+        particles.push({
+            x: x,
+            y: y,
+            size: Math.random() * 4 + 2,
+            color: color,
+            speedX: (Math.random() - 0.5) * 8,
+            speedY: (Math.random() - 0.5) * 8,
+            life: 30
+        });
+    }
+}
+
+function updateParticles() {
+    pctx.clearRect(0, 0, particlesCanvas.width, particlesCanvas.height);
+    
+    for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.speedX;
+        p.y += p.speedY;
+        p.life--;
+        p.speedY += 0.2; // Gravidade
+        
+        // Desenhar partícula
+        pctx.globalAlpha = p.life / 30;
+        pctx.fillStyle = p.color;
+        pctx.beginPath();
+        pctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        pctx.fill();
+        
+        if (p.life <= 0) {
+            particles.splice(i, 1);
+        }
+    }
+}
+
+// Criar mobs
+function createMobs() {
+    mobs = [];
+    const currentMap = maps[map];
+    
+    for (let i = 0; i < currentMap.mobCount; i++) {
+        mobs.push({
+            x: Math.random() * (canvas.width - 50) + 25,
+            y: Math.random() * (canvas.height - 100) + 50,
+            size: 26,
+            trapped: false,
+            animation: Math.random() * Math.PI * 2,
+            speed: 0.02 + Math.random() * 0.03,
+            initialX: 0,
+            initialY: 0,
+            moveRadius: 20 + Math.random() * 30
+        });
+        
+        // Salvar posição inicial para movimento circular
+        mobs[i].initialX = mobs[i].x;
+        mobs[i].initialY = mobs[i].y;
+    }
+    
+    // Atualizar HUD
+    mobCountElement.textContent = currentMap.mobCount;
+    mobTotalElement.textContent = currentMap.mobCount;
+    mobTrappedElement.textContent = "0";
+    currentMapElement.textContent = `${map + 1}/${maps.length}`;
+    
+    // Atualizar indicadores de mapa
+    mapDots.forEach((dot, index) => {
+        dot.classList.toggle("active", index === map);
+    });
+}
+
+// Desenhar o jogador (Marvim)
+function drawPlayer() {
+    const size = player.size;
+    ctx.save();
+    ctx.translate(player.x + size/2, player.y + size/2);
+    ctx.scale(player.direction, 1);
+    
+    // Corpo principal
+    ctx.fillStyle = "#2a8a5e";
+    ctx.fillRect(-size/2, -size/2, size, size);
+    
+    // Detalhes do corpo
+    ctx.fillStyle = "#1a6a4e";
+    ctx.fillRect(-size/2 + 4, -size/2 + 4, size - 8, 6);
+    
+    // Cabeça
+    ctx.fillStyle = "#3a9a6e";
+    ctx.fillRect(-size/2 + 6, -size/2 - 8, size - 12, 10);
+    
+    // Olhos
+    ctx.fillStyle = "#f0e6d2";
+    const eyeOffset = player.isMoving ? Math.sin(player.animation * 5) * 1 : 0;
+    ctx.fillRect(-size/2 + 10, -size/2 - 4, 4, 4);
+    ctx.fillRect(-size/2 + size - 14, -size/2 - 4 + eyeOffset, 4, 4);
+    
+    // Pupilas
+    ctx.fillStyle = "#0a0a0f";
+    ctx.fillRect(-size/2 + 11, -size/2 - 3, 2, 2);
+    ctx.fillRect(-size/2 + size - 13, -size/2 - 3 + eyeOffset, 2, 2);
+    
+    // Chifres/antenas (estilo Hollow Knight)
+    ctx.fillStyle = "#4a3c27";
+    ctx.beginPath();
+    ctx.moveTo(-size/2 + 8, -size/2 - 8);
+    ctx.lineTo(-size/2 + 4, -size/2 - 16);
+    ctx.lineTo(-size/2 + 6, -size/2 - 18);
+    ctx.closePath();
+    ctx.fill();
+    
+    ctx.beginPath();
+    ctx.moveTo(-size/2 + size - 8, -size/2 - 8);
+    ctx.lineTo(-size/2 + size - 4, -size/2 - 16);
+    ctx.lineTo(-size/2 + size - 6, -size/2 - 18);
+    ctx.closePath();
+    ctx.fill();
+    
+    // Manto/capa
+    ctx.fillStyle = "#1a4a3a";
+    ctx.beginPath();
+    ctx.moveTo(-size/2, -size/2 + size/3);
+    ctx.lineTo(-size/2, -size/2 + size);
+    ctx.lineTo(size/2, -size/2 + size);
+    ctx.lineTo(size/2, -size/2 + size/3);
+    ctx.closePath();
+    ctx.fill();
+    
+    ctx.restore();
+}
+
+// Desenhar mobs
+function drawMobs() {
+    mobs.forEach((mob, index) => {
+        if (mob.trapped) {
+            // Desenhar mob preso na teia
+            ctx.save();
+            ctx.translate(mob.x, mob.y);
+            
+            // Teia
+            ctx.strokeStyle = "rgba(200, 200, 200, 0.7)";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            for (let i = 0; i < 8; i++) {
+                const angle = (Math.PI * 2 / 8) * i;
+                ctx.moveTo(0, 0);
+                ctx.lineTo(Math.cos(angle) * mob.size, Math.sin(angle) * mob.size);
+            }
+            ctx.stroke();
+            
+            // Mob (mais escuro quando preso)
+            ctx.fillStyle = maps[map].mobColor;
+            ctx.globalAlpha = 0.5;
+            drawMobCharacter(0, 0, mob.size, index);
+            
+            ctx.restore();
+            return;
+        }
+        
+        // Movimento circular suave
+        mob.animation += mob.speed;
+        mob.x = mob.initialX + Math.cos(mob.animation) * mob.moveRadius;
+        mob.y = mob.initialY + Math.sin(mob.animation * 0.7) * (mob.moveRadius * 0.6);
+        
+        // Desenhar mob
+        ctx.save();
+        ctx.translate(mob.x, mob.y);
+        drawMobCharacter(0, 0, mob.size, index);
+        ctx.restore();
+    });
+}
+
+// Desenhar personagem do mob
+function drawMobCharacter(x, y, size, index) {
+    const mobType = index % 3; // 3 tipos diferentes de mobs
+    
+    // Corpo
+    ctx.fillStyle = maps[map].mobColor;
+    ctx.fillRect(x - size/2, y - size/2, size, size);
+    
+    // Detalhes baseados no tipo
+    if (mobType === 0) {
+        // Tipo 1: Olhos grandes
+        ctx.fillStyle = "#f0e6d2";
+        ctx.fillRect(x - size/2 + 6, y - size/2 + 6, 6, 6);
+        ctx.fillRect(x + size/2 - 12, y - size/2 + 6, 6, 6);
+        
+        ctx.fillStyle = "#0a0a0f";
+        ctx.fillRect(x - size/2 + 7, y - size/2 + 7, 4, 4);
+        ctx.fillRect(x + size/2 - 11, y - size/2 + 7, 4, 4);
+        
+        // Chifres
+        ctx.fillStyle = "#3a2c1a";
+        ctx.fillRect(x - size/2 + 4, y - size/2 - 4, 4, 6);
+        ctx.fillRect(x + size/2 - 8, y - size/2 - 4, 4, 6);
+    } 
+    else if (mobType === 1) {
+        // Tipo 2: Um olho só
+        ctx.fillStyle = "#f0e6d2";
+        ctx.beginPath();
+        ctx.arc(x, y - size/2 + 8, 5, 0, Math.PI * 2);
+        ctx.fill();
+        
+        ctx.fillStyle = "#0a0a0f";
+        ctx.beginPath();
+        ctx.arc(x, y - size/2 + 8, 3, 0, Math.PI * 2);
+        ctx.fill();
+        
+        // Boca
+        ctx.strokeStyle = "#3a2c1a";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(x, y + size/2 - 8, 4, 0, Math.PI);
+        ctx.stroke();
+    }
+    else {
+        // Tipo 3: Múltiplos olhos
+        ctx.fillStyle = "#f0e6d2";
+        for (let i = 0; i < 4; i++) {
+            const ox = (i % 2) * 8 - 4;
+            const oy = Math.floor(i / 2) * 8 - 4;
+            ctx.fillRect(x + ox - 2, y + oy - 2, 3, 3);
+        }
+        
+        // Antenas
+        ctx.strokeStyle = "#3a2c1a";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(x - size/2 + 2, y - size/2);
+        ctx.lineTo(x - size/2 - 4, y - size/2 - 6);
+        ctx.moveTo(x + size/2 - 2, y - size/2);
+        ctx.lineTo(x + size/2 + 4, y - size/2 - 6);
+        ctx.stroke();
+    }
+}
+
+// Desenhar princesa
+function drawPrincess() {
+    ctx.save();
+    ctx.translate(300, 250);
+    
+    // Vestido
+    ctx.fillStyle = "#b84a7a";
+    ctx.fillRect(-12, -12, 24, 24);
+    
+    // Detalhes do vestido
+    ctx.fillStyle = "#9a3a6a";
+    ctx.fillRect(-10, -10, 20, 6);
+    
+    // Cabeça
+    ctx.fillStyle = "#f8d8c8";
+    ctx.fillRect(-8, -20, 16, 12);
+    
+    // Olhos
+    ctx.fillStyle = "#4a2a3a";
+    ctx.fillRect(-4, -16, 3, 3);
+    ctx.fillRect(1, -16, 3, 3);
+    
+    // Coroa
+    ctx.fillStyle = "#e6c44a";
+    ctx.beginPath();
+    ctx.moveTo(-8, -20);
+    ctx.lineTo(0, -28);
+    ctx.lineTo(8, -20);
+    ctx.closePath();
+    ctx.fill();
+    
+    // Cabelo
+    ctx.fillStyle = "#8a5a3a";
+    ctx.fillRect(-10, -18, 20, 4);
+    
+    ctx.restore();
+}
+
+// Atirar teia
+function shoot() {
+    let hit = false;
+    
+    mobs.forEach(mob => {
+        if (mob.trapped) return;
+        
+        const dx = Math.abs(player.x - mob.x);
+        const dy = Math.abs(player.y - mob.y);
+        
+        if (dx < 50 && dy < 50) {
+            mob.trapped = true;
+            hit = true;
+            
+            // Efeito de partículas
+            createParticles(mob.x, mob.y, maps[map].particleColor, 15);
+            
+            // Atualizar contador
+            const trappedCount = mobs.filter(m => m.trapped).length;
+            mobTrappedElement.textContent = trappedCount;
+            mobCountElement.textContent = maps[map].mobCount - trappedCount;
+            
+            // Verificar se todos os mobs foram pegos
+            if (trappedCount >= maps[map].mobCount) {
+                setTimeout(nextMap, 1000);
+            }
+        }
+    });
+    
+    // Efeito visual ao atirar
+    if (hit) {
+        info.textContent = "Teia lançada!";
+        setTimeout(() => {
+            info.textContent = "Mapa: " + maps[map].name;
+        }, 800);
+    } else {
+        info.textContent = "Teia errou...";
+        setTimeout(() => {
+            info.textContent = "Mapa: " + maps[map].name;
+        }, 800);
+    }
+    
+    // Criar partículas de teia
+    const offsetX = player.direction === 1 ? player.size : 0;
+    createParticles(player.x + offsetX, player.y + player.size/2, "#e0e0e0", 8);
+}
+
+// Movimento do jogador
+function move(dx, dy) {
+    player.x += dx * 18;
+    player.y += dy * 18;
+    
+    // Limitar movimento dentro da tela
+    player.x = Math.max(player.size/2, Math.min(canvas.width - player.size/2, player.x));
+    player.y = Math.max(player.size/2, Math.min(canvas.height - player.size/2, player.y));
+    
+    // Atualizar direção
+    if (dx !== 0) {
+        player.direction = dx > 0 ? 1 : -1;
+    }
+    
+    // Ativar animação de movimento
+    player.isMoving = true;
+    setTimeout(() => {
+        player.isMoving = false;
+    }, 200);
+    
+    // Criar partículas de movimento
+    if (dx !== 0 || dy !== 0) {
+        createParticles(player.x, player.y + player.size/2, maps[map].ambientColor, 3);
+    }
+}
+
+// Próximo mapa
+function nextMap() {
+    map++;
+    
+    if (map >= maps.length) {
+        // Todos os mapas completados
+        princessRescued = true;
+        info.textContent = "🎉 Marvim encontrou a Princesa Gaby!";
+        return;
+    }
+    
+    // Resetar posição do jogador
+    player.x = 50;
+    player.y = 250;
+    player.direction = 1;
+    
+    // Atualizar informação do mapa
+    info.textContent = "Mapa: " + maps[map].name;
+    
+    // Criar novos mobs
+    createMobs();
+    
+    // Efeito de transição
+    createParticles(canvas.width/2, canvas.height/2, maps[map].particleColor, 50);
+}
+
+// Atualizar animação
+function updateAnimation() {
+    player.animation += 0.05;
+    
+    // Atualizar partículas
+    updateParticles();
+    
+    // Criar partículas ambientais ocasionalmente
+    if (Math.random() < 0.02 && !princessRescued) {
+        createParticles(
+            Math.random() * canvas.width,
+            Math.random() * canvas.height,
+            maps[map].ambientColor,
+            1
+        );
+    }
+}
+
+// Renderizar o jogo
+function render() {
+    // Limpar canvas
+    ctx.fillStyle = maps[map].bg;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    
+    // Desenhar padrão de fundo (estilo Hollow Knight)
+    ctx.fillStyle = maps[map].ambientColor + "22";
+    for (let i = 0; i < 20; i++) {
+        const x = (i * 40 + player.animation * 10) % canvas.width;
+        const y = (i * 30 + player.animation * 5) % canvas.height;
+        ctx.fillRect(x, y, 2, 2);
+    }
+    
+    // Desenhar plataformas/obstáculos
+    ctx.fillStyle = maps[map].ambientColor + "44";
+    ctx.fillRect(50, 400, 100, 10);
+    ctx.fillRect(250, 350, 100, 10);
+    ctx.fillRect(150, 300, 80, 10);
+    
+    // Desenhar elementos do jogo
+    if (!princessRescued) {
+        drawMobs();
+    } else {
+        drawPrincess();
+    }
+    
+    drawPlayer();
+    
+    // Desenhar efeitos de iluminação
+    if (!princessRescued) {
+        const gradient = ctx.createRadialGradient(
+            player.x, player.y, 10,
+            player.x, player.y, 100
+        );
+        gradient.addColorStop(0, maps[map].ambientColor + "30");
+        gradient.addColorStop(1, "transparent");
+        
+        ctx.fillStyle = gradient;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+}
+
+// Loop principal do jogo
+function gameLoop() {
+    updateAnimation();
+    render();
+    requestAnimationFrame(gameLoop);
+}
+
+// Inicializar jogo
+createMobs();
+gameLoop();
+
+// Eventos de teclado para controle
+document.addEventListener("keydown", (e) => {
+    switch(e.key) {
+        case "ArrowUp":
+        case "w":
+        case "W":
+            move(0, -1);
+            break;
+        case "ArrowLeft":
+        case "a":
+        case "A":
+            move(-1, 0);
+            break;
+        case "ArrowRight":
+        case "d":
+        case "D":
+            move(1, 0);
+            break;
+        case "ArrowDown":
+        case "s":
+        case "S":
+            move(0, 1);
+            break;
+        case " ":
+            shoot();
+            break;
+    }
+});
+</script>
+</body>
+</html>
